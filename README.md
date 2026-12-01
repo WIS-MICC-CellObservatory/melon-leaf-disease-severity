@@ -1,46 +1,51 @@
 # Melon leaf disease severity image analysis
 
-Companion to *Swarming bacteria drive opposing ecological outcomes in plant-pathogen interactions* by Adi Glass Livneh and colleagues. This workflow quantifies the percentage of symptomatic tissue per melon leaf at six days post-inoculation for Figure 1.
+Companion to *Swarming bacteria drive opposing ecological outcomes in plant-pathogen interactions* by Adi Glass Livneh and colleagues. This repository documents the image-analysis workflow for quantifying symptomatic tissue per melon leaf six days after inoculation for Figure 1 of the manuscript. The included data are a worked example from one photograph containing six leaves.
 
 ## Study highlights
 
 - *Paenibacillus glucanolyticus* promoted the spread of *Paracidovorax citrulli* on agar and melon leaves and increased disease severity. The non-motile `motB` mutant showed neither effect.
 - *Paenibacillus dendritiformis* showed antibacterial activity against *P. citrulli* and reduced disease severity in melon plants.
 
-
 ## Repository layout
 
-| Path | Contents |
+| File | Contents |
 | --- | --- |
-| `macros/total_leaf_area.ijm` | Fiji macro that thresholds the segmentation, fills holes, and adds candidate whole-leaf ROIs to the ROI Manager. |
-| `macros/disease_leaf_area.ijm` | Fiji macro that measures connected regions selected by the original disease threshold. |
-| `macros/disease_in_roi.ijm` | Original Fiji macro used to summarize thresholded regions within saved whole-leaf ROIs and export a CSV. The source file is named `disease_in_ROI.ijm`. |
-| `models/melon_leaf_pixel_classifier.ilp` | Trained ilastik Pixel Classification project to add. |
-| `sample-data/input/IMG_20220727_104114.jpg` | Photograph of the six sample leaves. |
-| `sample-data/segmentation/IMG_20220727_104114_segmentation.tif` | Matching ilastik label image used as Fiji input. |
-| `sample-data/rois/IMG_20220727_104114_rois.zip` | Six whole-leaf Fiji ROIs generated from the sample segmentation. |
-| `sample-data/qc/IMG_20220727_104114_label_check.csv` | Optional quality check with per-leaf counts and percentages for labels 2 and 3. Rows run left to right across the top row, then the bottom row. |
-| `sample-data/expected/IMG_20220727_104114_disease_severity.csv` | Reference CSV with six per-leaf results calculated by counting label 3 pixels inside the supplied ROIs. |
+| [Trained ilastik project](models/melon_leaf_pixel_classifier.ilp) | Pixel Classification project for background, healthy leaf tissue, and symptomatic tissue. |
+| [Sample photograph](sample-data/input/IMG_20220727_104114.jpg) | Source image containing six melon leaves. |
+| [Sample segmentation](sample-data/segmentation/IMG_20220727_104114_segmentation.tif) | Label image corresponding to the sample photograph. |
+| [Sample leaf ROIs](sample-data/rois/IMG_20220727_104114_rois.zip) | Six whole-leaf regions of interest (ROIs) for Fiji. |
+| [Expected disease severity](sample-data/expected/IMG_20220727_104114_disease_severity.csv) | Reference CSV with one row per leaf. |
+| [Label quality check](data/qc/IMG_20220727_104114_label_check.csv) | Per-leaf counts for labels 1, 2, and 3 and percentages for labels 2 and 3. |
+| [Whole-leaf area macro](macros/Recored%20for%20total%20leaf%20area.ijm.ijm) | Original Fiji macro that thresholds the segmentation, fills holes, and adds candidate whole-leaf ROIs to the ROI Manager. |
+| [Disease area macro](macros/Recored%20for%20disease%20leaf%20area.ijm) | Original Fiji macro that measures connected regions selected by its disease threshold. |
+| [Disease within ROIs macro](macros/disease_in_ROI.ijm) | Original Fiji batch macro that summarizes thresholded regions within saved ROIs and exports a CSV. |
 
-## Workflow
+## Reproduce the six-leaf example
 
-### Segment a leaf image with ilastik
+The supplied segmentation TIFF and ROI ZIP are the inputs for this example. You can measure disease severity in [Fiji](https://fiji.sc/) without rerunning image segmentation.
 
-Open the trained `.ilp` project in [ilastik](https://www.ilastik.org/) and apply it to the leaf image using **Batch Processing**. The classifier was trained with manual pixel annotations for background, healthy tissue, and symptomatic tissue. Export **Simple Segmentation** as TIFF. For the six-leaf example, start with the supplied segmentation TIFF. [ilastik Pixel Classification guide](https://www.ilastik.org/documentation/pixelclassification/pixelclassification)
+1. Open the [sample segmentation TIFF](sample-data/segmentation/IMG_20220727_104114_segmentation.tif) in Fiji. In **Analyze → Tools → ROI Manager**, load the [ROI ZIP](sample-data/rois/IMG_20220727_104114_rois.zip) through **More → Open**. Use **Show All** to check that the outlines align with the six leaves.
+2. On the segmentation image, open **Image → Adjust → Threshold**, click **Set**, and enter `3` for both bounds. Leave the threshold active without applying it to the image.
+3. In **Analyze → Set Measurements**, enable **Area Fraction** and **Display Label**. Leave **Limit to Threshold** unchecked, set **Redirect to** to **None**, and set **Decimal places** to at least `3`.
+4. Select all six ROIs in the ROI Manager and click **Measure**. Save the Results table as a CSV and compare its `%Area` values to `disease_severity_pct` in the [reference CSV](sample-data/expected/IMG_20220727_104114_disease_severity.csv). The ROI rows run left to right across the top row, then left to right across the bottom row.
 
-### Load or create the six leaf ROIs
+In this TIFF, label **1** is background, label **2** is healthy tissue, and label **3** is symptomatic tissue.
 
-Open the segmentation TIFF in [Fiji](https://fiji.sc/) and load the sample ROI ZIP through **ROI Manager → More → Open**. Use **Show All** to check the outlines against the segmentation. To regenerate them, run `total_leaf_area.ijm` on a duplicate of the TIFF with an empty ROI Manager. Correct outlines if needed, select all six whole-leaf ROIs, and save them through **More → Save**.
+**Disease severity (%) = 100 × label 3 pixels inside the leaf ROI / all pixels inside the leaf ROI.**
 
-### Measure disease severity
+The denominator includes any background pixels inside the ROI. In the reference CSV, `leaf_pixels` is the total number of pixels inside the ROI and `symptomatic_pixels` is the count of label 3 pixels. [ImageJ measurement guide](https://imagej.net/ij/docs/guide/user-guide.pdf)
 
-**Label 3 is symptomatic tissue** in this sample TIFF. The reference CSV was calculated directly from the label image and the six supplied ROIs. The original disease macros use a threshold of 109–154 after contrast normalization, which selects label 2 on this TIFF. Use the steps below to reproduce the reference percentages in Fiji.
+## Segment a photograph with ilastik
 
-1. Open the original segmentation TIFF and load the six whole-leaf ROIs.
-2. In **Image → Adjust → Threshold**, use **Set** to enter **3** as both threshold bounds. Leave the threshold active.
-3. In **Analyze → Set Measurements**, enable **Area Fraction** and **Display Label**. Leave **Limit to Threshold** unchecked. Select the six whole-leaf ROIs and click **Measure** in the ROI Manager.
-4. Save the **Results** table as CSV. Use `%Area` for the disease percentage and compare it to `disease_severity_pct` in the reference CSV. [ImageJ measurement guide](https://imagej.net/ij/docs/guide/user-guide.pdf)
+Open the [trained project](models/melon_leaf_pixel_classifier.ilp) in [ilastik](https://www.ilastik.org/). In **Prediction Export**, select **Simple Segmentation** as the export source and TIFF as the file format. In **Batch Processing**, select the [source photograph](sample-data/input/IMG_20220727_104114.jpg) and run the export. Before measuring a newly exported image, verify which pixel value corresponds to symptomatic tissue. [ilastik Pixel Classification guide](https://www.ilastik.org/documentation/pixelclassification/pixelclassification.html)
 
-**Disease severity (%) = 100 × symptomatic pixels within a leaf ROI / total pixels within that ROI.**
+## Original Fiji macros
 
-To run the original `disease_in_roi.ijm` on this sample, update the input, output, and ROI paths and the ROI ZIP name, set the suffix to `.tif`, and remove the trailing semicolon from the `endsWith` conditional. For this sample TIFF, threshold the original pixel values at 3–3 and skip contrast normalization. Compare the macro output with the direct ROI measurements before using it for this sample.
+To generate candidate leaf outlines, run the [whole-leaf area macro](macros/Recored%20for%20total%20leaf%20area.ijm.ijm) on a duplicate of the segmentation with an empty ROI Manager. Check and correct the outlines as needed, then select the six leaf ROIs and save them through **More → Save**. Use the supplied ROIs when comparing against the reference CSV.
+
+The original disease macros normalize contrast and use a threshold of 109–154. On the supplied TIFF, this threshold selects label 2. Use the direct label 3 measurement above to reproduce the reference CSV. The original [batch macro](macros/disease_in_ROI.ijm) also contains local Windows paths, a fixed ROI ZIP name, a `.tiff` suffix, and a stray semicolon after the `endsWith` condition. These settings need correction before reusing it with the sample files.
+
+## License
+
+See [LICENSE](LICENSE) for the MIT license covering the software and associated documentation.
